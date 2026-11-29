@@ -6,8 +6,8 @@ import type {
 import { NOTIFICATION_HISTORY_MAX } from '../domain/constants';
 
 // ---------- row mappers ----------
-interface TaskRow { id: number; category_id: number; title: string; what: string; outcome: string; done_when: string; priority: Priority; status: Status; due_date: string | null; due_time: string | null; created_at: number; modified_at: number; }
-export const toTask = (r: TaskRow): Task => ({ id: r.id, categoryId: r.category_id, title: r.title, what: r.what, outcome: r.outcome, doneWhen: r.done_when, priority: r.priority, status: r.status, dueDate: r.due_date, dueTime: r.due_time, createdAt: r.created_at, modifiedAt: r.modified_at });
+interface TaskRow { id: number; category_id: number; title: string; priority: Priority; status: Status; due_date: string | null; due_time: string | null; created_at: number; modified_at: number; }
+export const toTask = (r: TaskRow): Task => ({ id: r.id, categoryId: r.category_id, title: r.title, priority: r.priority, status: r.status, dueDate: r.due_date, dueTime: r.due_time, createdAt: r.created_at, modifiedAt: r.modified_at });
 interface ItemRow { id: number; task_id: number; position: number; text: string; is_done: number; }
 const toItem = (r: ItemRow): ChecklistItem => ({ id: r.id, taskId: r.task_id, position: r.position, text: r.text, isDone: r.is_done === 1 });
 interface AlarmRow { id: number; task_id: number; type: AlarmType; trigger_at: number; state: AlarmState; snooze_until: number | null; }
@@ -31,14 +31,14 @@ export const tasks = {
   get: async (tx: SqlTx, id: number) => { const r = (await tx.all<TaskRow>('SELECT * FROM task WHERE id = ?', [id]))[0]; return r ? toTask(r) : null; },
   insert: async (tx: SqlTx, t: Omit<Task, 'id'>) =>
     (await tx.run(
-      `INSERT INTO task (category_id, title, what, outcome, done_when, priority, status, due_date, due_time, created_at, modified_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-      [t.categoryId, t.title, t.what, t.outcome, t.doneWhen, t.priority, t.status, t.dueDate, t.dueTime, t.createdAt, t.modifiedAt],
+      `INSERT INTO task (category_id, title, priority, status, due_date, due_time, created_at, modified_at)
+       VALUES (?,?,?,?,?,?,?,?)`,
+      [t.categoryId, t.title, t.priority, t.status, t.dueDate, t.dueTime, t.createdAt, t.modifiedAt],
     )).lastId,
   update: (tx: SqlTx, t: Task) =>
     tx.run(
-      `UPDATE task SET category_id=?, title=?, what=?, outcome=?, done_when=?, priority=?, status=?, due_date=?, due_time=?, modified_at=? WHERE id=?`,
-      [t.categoryId, t.title, t.what, t.outcome, t.doneWhen, t.priority, t.status, t.dueDate, t.dueTime, t.modifiedAt, t.id],
+      `UPDATE task SET category_id=?, title=?, priority=?, status=?, due_date=?, due_time=?, modified_at=? WHERE id=?`,
+      [t.categoryId, t.title, t.priority, t.status, t.dueDate, t.dueTime, t.modifiedAt, t.id],
     ),
   setStatus: (tx: SqlTx, id: number, status: Status, at: number) => tx.run('UPDATE task SET status = ?, modified_at = ? WHERE id = ?', [status, at, id]),
   delete: (tx: SqlTx, id: number) => tx.run('DELETE FROM task WHERE id = ?', [id]), // items + alarms go with it (CASCADE)

@@ -56,6 +56,15 @@ describe('creating and editing tasks', () => {
     const id = await mustCreate(h, { title: '  <b>Read</b>   chapter 3  ' });
     expect((await h.core.queries.detail(id))!.card.task.title).toBe('Read chapter 3');
   });
+  it('creates and edits a task without narrative fields', async () => {
+    const h = await makeCore(NOW);
+    const id = await mustCreate(h);
+    const task = (await h.core.queries.detail(id))!.card.task;
+    expect(task).not.toHaveProperty('what');
+    expect(task).not.toHaveProperty('outcome');
+    expect(task).not.toHaveProperty('doneWhen');
+    expect((await h.core.tasks.update(id, draft())).ok).toBe(true);
+  });
   it('a task with a due date gets one at-due alarm by default, and Android is told', async () => {
     const h = await makeCore(NOW);
     const id = await mustCreate(h, { dueDate: '2026-10-30', dueTime: '11:00' });
@@ -435,6 +444,19 @@ describe('export and import (SRS 070-071)', () => {
     expect(await b.core.getSettings()).toEqual({ notificationsEnabled: true, soundEnabled: false, defaultDueTime: '08:00' });
     expect(b.scheduler.scheduled).toHaveLength(2);       // alarms are given to Android again
   });
+  it('exports no narrative fields and ignores them in legacy task payloads', async () => {
+    const a = await makeCore(NOW);
+    await mustCreate(a, { title: 'Field-free task' });
+    const backup = JSON.parse(await a.core.backup.exportJson()) as { tasks: Array<Record<string, unknown>> };
+    expect(backup.tasks[0]).not.toHaveProperty('what');
+    expect(backup.tasks[0]).not.toHaveProperty('outcome');
+    expect(backup.tasks[0]).not.toHaveProperty('doneWhen');
+    backup.schemaVersion = 1;
+    backup.tasks[0]!.what = 'legacy value'; backup.tasks[0]!.outcome = 'legacy value'; backup.tasks[0]!.doneWhen = 'legacy value';
+    const b = await makeCore(NOW);
+    expect(await b.core.backup.importJson(JSON.stringify(backup))).toEqual({ ok: true });
+    expect((await b.core.queries.list({}))[0]!.task).not.toHaveProperty('what');
+  });
   it('a bad file changes nothing', async () => {
     const h = await filled();
     const before = await h.core.backup.exportJson();
@@ -463,7 +485,7 @@ describe('export and import (SRS 070-071)', () => {
   });
   it('CSV of the list on screen: quotes are escaped and formulas are defused', async () => {
     const h = await makeCore(NOW);
-    await mustCreate(h, { title: '=HYPERLINK("http://x")', what: 'w, with comma' });
+    await mustCreate(h, { title: '=HYPERLINK("http://x")' });
     await mustCreate(h, { title: 'Say "hello" now' });
     const csv = h.core.backup.exportCsv(await h.core.queries.list({}));
     const lines = csv.trim().split('\r\n');

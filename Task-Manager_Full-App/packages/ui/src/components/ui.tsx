@@ -21,7 +21,7 @@ export function Modal({ title, children, actions, onClose }: { title: string; ch
         <div className="modal-body">{children}</div>
         <div className="modal-actions">
           {actions.map((a) => (
-            <button key={a.label} className={`btn ${a.primary ? 'primary' : ''} ${a.danger ? 'danger' : ''}`} onClick={a.onClick}>{a.label}</button>
+            <button type="button" key={a.label} className={`btn ${a.primary ? 'primary' : ''} ${a.danger ? 'danger' : ''}`} onClick={a.onClick}>{a.label}</button>
           ))}
         </div>
       </div>

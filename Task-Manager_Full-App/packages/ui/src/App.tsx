@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createCore, type Platform, type TaskManagerCore } from '@tm/core';
 import { createPlatform } from './platform';
 import { Icon } from './components/ui';
@@ -26,10 +26,10 @@ export function App() {
         const platform = await createPlatform();
         const core = createCore(platform);
         const r = await core.init();
-        if (!r.ok) { setBoot(r.reason === 'corrupt' ? { state: 'corrupt', core, platform } : { state: 'error', message: r.message }); return; }
+        if (!r.ok) { setBoot(r.reason === 'corrupt' ? { state: 'corrupt', core, platform } : { state: 'error', message: 'Task Manager could not open your data. Please restart the app or recover with an empty database.' }); return; }
         await core.start();
         setBoot({ state: 'ready', core, platform });
-      } catch (e) { setBoot({ state: 'error', message: (e as Error).message }); }
+      } catch (e) { setBoot({ state: 'error', message: 'Task Manager could not open. Please restart the app and try again.' }); }
     })();
   }, []);
 
@@ -70,14 +70,16 @@ function Shell() {
   const missed = useLive(() => core.alarms.missedList());
   const [perm, setPerm] = useState<string>('');
   const [hideBanner, setHideBanner] = useState(false);
+  const lastExact = useRef<string>('');
 
   // The app's own timer: rings alarms while the app is open (Android also rings them when it is closed).
   useEffect(() => {
     const tick = () => { void core.alarms.tick(); };
     const id = window.setInterval(tick, 5000);
-    const vis = () => { if (document.visibilityState === 'visible') { tick(); void platform.notifier.permission().then(setPerm); } };
+    const vis = () => { if (document.visibilityState === 'visible') { tick(); void platform.notifier.permission().then(setPerm); void platform.exactAlarms.status().then((next) => { const restored = lastExact.current !== '' && lastExact.current !== 'granted' && next === 'granted'; lastExact.current = next; if (restored) void core.alarms.scheduleOs(); }); } };
     document.addEventListener('visibilitychange', vis);
     void platform.notifier.permission().then(setPerm);
+    void platform.exactAlarms.status().then((next) => { lastExact.current = next; });
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', vis); };
   }, [core, platform]);
 

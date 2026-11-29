@@ -13,15 +13,12 @@ describe('task rules (SRS 010-019)', () => {
     expect(check({ title: 'abc' }).ok).toBe(true);
     expect(check({ title: 'a'.repeat(100) }).ok).toBe(true);
   });
-  it('What, Outcome and Done when are all required', () => {
-    expect(check({ what: '  ' }).errors.what).toBeTruthy();
-    expect(check({ outcome: '' }).errors.outcome).toBeTruthy();
-    expect(check({ doneWhen: '' }).errors.doneWhen).toBeTruthy();
-  });
-  it('the three parts together need at least 30 characters', () => {
-    const r = check({ what: 'Do it', outcome: 'Done', doneWhen: 'Seen' });
-    expect(r.ok).toBe(false);
-    expect(r.errors.description).toBeTruthy();
+  it('validates the reduced task draft without narrative fields', () => {
+    const r = check();
+    expect(r.ok).toBe(true);
+    expect(cleanDraft(draft())).not.toHaveProperty('what');
+    expect(cleanDraft(draft())).not.toHaveProperty('outcome');
+    expect(cleanDraft(draft())).not.toHaveProperty('doneWhen');
   });
   it('needs a category and at least one checklist item', () => {
     expect(check({ categoryId: null }).errors.categoryId).toBeTruthy();
