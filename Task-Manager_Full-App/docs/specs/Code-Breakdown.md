@@ -88,4 +88,4 @@ The work followed a narrow diagnosis-to-proof process. First, the repository was
 
 **Why does the app explain notification permission first?** A short contextual explanation makes the system prompt understandable. If the user denies it, the task is already saved and the app continues safely.
 
-**Why is there no Android Gradle result here?** This checkout has no checked-in native Android project, manifest, or Gradle wrapper. The existing GitHub Actions workflow is the appropriate native build boundary.
+**Why is the Android project included separately?** Capacitor keeps the web UI and native Android shell together, while Android Studio owns the final Gradle build and device deployment.

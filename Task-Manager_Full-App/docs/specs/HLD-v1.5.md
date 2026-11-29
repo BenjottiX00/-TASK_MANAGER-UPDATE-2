@@ -29,4 +29,4 @@ When a task with an alarm is saved, core commits the task first. If the notifier
 
 ## 6. Verification and deployment boundary
 
-The repository provides `npm run typecheck` and `npm run build`. The test harness uses Node's `DatabaseSync`, which is unavailable in the current runtime; this is reported as an environment limitation rather than masked as a product pass. There is no checked-in Gradle project or manifest in this checkout, so native Android compilation must be verified by the existing GitHub Actions workflow after publication.
+The repository provides `npm run typecheck` and `npm run build`. The test harness uses Node's `DatabaseSync`, which is unavailable in the current runtime; this is reported as an environment limitation rather than masked as a product pass. The generated Capacitor Android project is included at `packages/shell-mobile/android`; native compilation is performed in Android Studio with the project's Gradle wrapper.
