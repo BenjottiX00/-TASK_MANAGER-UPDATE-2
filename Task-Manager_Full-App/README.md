@@ -7,7 +7,7 @@ packages/core          rules, SQLite data, alarms, notifications, backup. No pla
 packages/ui            React screens (adaptive: phone bottom bar, tablet side panel + two panes).
 packages/shell-mobile  Android adapters: SQLite plugin, local notifications (alarms), share sheet.
 docs/                  TESTING.md (what is verified), PHONE_TEST_LIST.md
-.github/workflows/     ci.yml (tests) and android-debug.yml (builds an installable APK)
+.github/workflows/     ci.yml (tests)
 ```
 
 ## Run it (needs Node 22 or newer)
@@ -20,14 +20,12 @@ npm run typecheck
 The web preview uses a browser database (sql.js) and alarms ring only while the page is open.
 The real thing is the Android app.
 
-## Make the Android app (no Android Studio needed)
-1. Push this folder to GitHub (the repo root must contain `package.json`).
-2. GitHub -> **Actions** -> **Android debug APK** -> **Run workflow**. It takes about 10 minutes.
-   It builds the web app, creates the Android project, adds the permissions (notifications, exact alarms, restart) and builds the APK.
-3. Open the finished run -> **Artifacts** -> download `task-manager-debug-apk`, unzip it on the phone, tap `app-debug.apk`,
-   and allow "Install unknown apps".
-4. Go through `docs/PHONE_TEST_LIST.md`.
-SRS 100 says no network: after the app works, you may try removing `INTERNET` from the generated `AndroidManifest.xml`.
+## Build the Android app in Android Studio
+1. Install Node 22+, Android Studio, and the Android SDK required by the generated Gradle project.
+2. From the repository root, run `npm install` and `npm run build`.
+3. Open `packages/shell-mobile/android` in Android Studio. The project uses app ID `ph.usjr.taskmanager`.
+4. Let Android Studio sync Gradle, then choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
+5. Install the resulting debug APK on a test device and go through the phone test checklist.
 
 ## How it fits the documents
 | Document | Where in the code |

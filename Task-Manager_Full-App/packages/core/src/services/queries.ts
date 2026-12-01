@@ -50,9 +50,9 @@ export async function queryTasks(tx: SqlTx, f: TaskFilter, nowMs: number, defaul
   const q = f.search?.trim();
   if (q) {
     const like = `%${likeEscape(q)}%`;
-    where.push(`(t.title LIKE ? ESCAPE '\\' OR t.what LIKE ? ESCAPE '\\' OR t.outcome LIKE ? ESCAPE '\\' OR t.done_when LIKE ? ESCAPE '\\'
+    where.push(`(t.title LIKE ? ESCAPE '\\'
       OR EXISTS (SELECT 1 FROM checklist_item i WHERE i.task_id = t.id AND i.text LIKE ? ESCAPE '\\'))`);
-    params.push(like, like, like, like, like);
+    params.push(like, like);
   }
   let order: string;
   if (f.view === 'today') order = `${PRIORITY_RANK}, COALESCE(t.due_time, '99:99'), t.title COLLATE NOCASE`;     // TM-SRS-040

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { localToMs, toLocalDate, toLocalTime, MAX_ALARMS_PER_TASK, MAX_CHECKLIST_ITEMS, type AlarmDraft, type AlarmType, type FieldErrors, type Priority, type Status } from '@tm/core';
 import { ALARM_LABEL, FieldError, Modal } from '../components/ui';
 import { useApp, useLive, useNav } from '../hooks';
@@ -17,9 +17,6 @@ export function TaskForm({ id }: { id?: number }) {
   const existing = useLive(() => (id === undefined ? Promise.resolve(undefined) : core.queries.detail(id)), [id]);
 
   const [title, setTitle] = useState('');
-  const [what, setWhat] = useState('');
-  const [outcome, setOutcome] = useState('');
-  const [doneWhen, setDoneWhen] = useState('');
   const [categoryId, setCategoryId] = useState<number | ''>('');
   const [priority, setPriority] = useState<Priority>('Medium');
   const [status, setStatus] = useState<Status>('To Do');
@@ -32,12 +29,13 @@ export function TaskForm({ id }: { id?: number }) {
   const [formError, setFormError] = useState<string>();
   const [loaded, setLoaded] = useState(id === undefined);
   const [askPermission, setAskPermission] = useState(false);
+  const saving = useRef(false);
 
   useEffect(() => { if (id === undefined && categoryId === '' && cats?.[0]) setCategoryId(cats[0].id); }, [cats, id, categoryId]);
   useEffect(() => {
     if (!existing || loaded) return;
     const t = existing.card.task;
-    setTitle(t.title); setWhat(t.what); setOutcome(t.outcome); setDoneWhen(t.doneWhen); setCategoryId(t.categoryId);
+    setTitle(t.title); setCategoryId(t.categoryId);
     setPriority(t.priority); setStatus(t.status); setDueDate(t.dueDate ?? ''); setDueTime(t.dueTime ?? '');
     setSteps(existing.items.map((i) => newStep(i.text, i.id, i.isDone)));
     setAlarms(existing.alarms.map((a): AlarmDraft => (a.type === 'custom' ? { type: 'custom', customAt: a.triggerAt } : { type: a.type })));
@@ -45,7 +43,7 @@ export function TaskForm({ id }: { id?: number }) {
   }, [existing, loaded]);
 
   // messages go away as soon as the user changes something
-  useEffect(() => { setErrors({}); setWarnings([]); setFormError(undefined); }, [title, what, outcome, doneWhen, categoryId, priority, status, dueDate, dueTime, steps, alarms]);
+  useEffect(() => { setErrors({}); setWarnings([]); setFormError(undefined); }, [title, categoryId, priority, status, dueDate, dueTime, steps, alarms]);
 
   const setDue = (v: string) => {
     // TM-SRS-120: a task with a due date gets one "at due time" alarm by default
@@ -57,15 +55,17 @@ export function TaskForm({ id }: { id?: number }) {
   const moveStep = (i: number, d: -1 | 1) => setSteps((s) => { const j = i + d; if (j < 0 || j >= s.length) return s; const c = [...s]; [c[i], c[j]] = [c[j] as Step, c[i] as Step]; return c; });
 
   const submit = async () => {
+    if (saving.current) return;
+    saving.current = true;
     setFormError(undefined);
     const draft = {
-      title, what, outcome, doneWhen, categoryId: categoryId === '' ? null : categoryId, priority, status,
+      title, categoryId: categoryId === '' ? null : categoryId, priority, status,
       dueDate: dueDate || null, dueTime: dueTime || null,
       checklist: steps.filter((s) => s.text.trim() !== '').map((s) => ({ id: s.id, text: s.text, isDone: s.isDone })),
       alarms,
     };
     const r = id === undefined ? await core.tasks.create(draft) : await core.tasks.update(id, draft);
-    if (!r.ok) { setErrors('errors' in r ? r.errors : {}); setWarnings(r.warnings); if ('error' in r) setFormError(r.error); return; }
+    if (!r.ok) { saving.current = false; setErrors('errors' in r ? r.errors : {}); setWarnings(r.warnings); if ('error' in r) setFormError(r.error); return; }
     setErrors({});
     // TM-SRS-130: ask for notification permission when the first alarm is saved, with a reason first
     if (alarms.length > 0 && (await platform.notifier.permission()) === 'prompt') { setAskPermission(true); return; }
@@ -80,14 +80,6 @@ export function TaskForm({ id }: { id?: number }) {
       <label>Title *<input className="input title-input" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} placeholder="Example: Finish lab report" aria-invalid={!!errors.title} /></label>
       <FieldError msg={errors.title} />
       {warnings.map((w) => <p key={w} className="field-warning"><span aria-hidden="true">ℹ </span>{w}</p>)}
-      <label>What *<textarea className="input" rows={2} value={what} onChange={(e) => setWhat(e.target.value)} placeholder="Example: Write the budget summary section" aria-invalid={!!errors.what} /></label>
-      <FieldError msg={errors.what} />
-      <label>Outcome *<textarea className="input" rows={2} value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="Example: A one-page summary with monthly totals" aria-invalid={!!errors.outcome} /></label>
-      <FieldError msg={errors.outcome} />
-      <label>Done when *<textarea className="input" rows={2} value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} placeholder="Example: Totals match the spreadsheet and the PDF is saved" aria-invalid={!!errors.doneWhen} /></label>
-      <FieldError msg={errors.doneWhen} />
-      <FieldError msg={errors.description} />
-
       <div className="grid2">
         <label>Category *<select className="input" value={categoryId} onChange={(e) => setCategoryId(Number(e.target.value))}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label>Priority<select className="input" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}><option>High</option><option>Medium</option><option>Low</option></select></label>
@@ -126,7 +118,7 @@ export function TaskForm({ id }: { id?: number }) {
       <div className="actions"><button type="submit" className="btn primary">Save task</button><button type="button" className="btn" onClick={nav.back}>Cancel</button></div>
       {askPermission && (
         <Modal title="Allow notifications?" onClose={() => { setAskPermission(false); nav.back(); }}
-          actions={[{ label: 'Allow notifications', primary: true, onClick: () => { void platform.notifier.requestPermission().then(() => { setAskPermission(false); nav.back(); }); } }, { label: 'Not now', onClick: () => { setAskPermission(false); nav.back(); } }]}>
+          actions={[{ label: 'Allow notifications', primary: true, onClick: () => { void platform.notifier.requestPermission().then(async () => { await core.alarms.scheduleOs(); setAskPermission(false); nav.back(); }).catch((e) => setFormError('Notifications could not be enabled. You can allow them later from Settings.')); } }, { label: 'Not now', onClick: () => { setAskPermission(false); nav.back(); } }]}>
           Task Manager uses Android notifications to remind you about scheduled tasks. Allow notifications to receive alarm alerts, even when the app is closed.
         </Modal>
       )}

@@ -30,8 +30,6 @@ export function TaskDetail({ id, embedded, onGone }: { id: number; embedded?: bo
       <h2>{t.title}</h2>
       <p className="muted">Due: {dueLabel(t)}</p>
       <div className="ring-wrap"><Ring percent={card.percent} size={150} label={`Checklist progress: ${card.itemsDone} of ${card.itemsTotal} steps done`}><strong className="ring-big">{card.percent}%</strong><span className="ring-small">{card.itemsDone} / {card.itemsTotal} done</span></Ring></div>
-      <dl className="three"><dt>What</dt><dd>{t.what}</dd><dt>Outcome</dt><dd>{t.outcome}</dd><dt>Done when</dt><dd>{t.doneWhen}</dd></dl>
-
       <h3>Checklist</h3>
       <ul className="list">
         {items.map((it, idx) => (

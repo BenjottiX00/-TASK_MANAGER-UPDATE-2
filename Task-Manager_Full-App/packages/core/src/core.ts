@@ -3,7 +3,7 @@ import { AlarmService } from './alarms/alarmService';
 import { DEFAULT_CATEGORIES, SCHEMA_VERSION } from './domain/constants';
 import type { AppSettings, MissedAlarm, NotificationRecord } from './domain/types';
 import * as repo from './data/repos';
-import { SCHEMA_V1 } from './data/schema';
+import { SCHEMA_V1, SCHEMA_V2 } from './data/schema';
 import { Backup } from './services/backup';
 import { CategoryService } from './services/categoryService';
 import type { Ctx, Deps, Result } from './services/context';
@@ -46,10 +46,17 @@ export class TaskManagerCore {
       const firstRun = await this.ctx.sql.transaction(async (tx) => {
         const v = (await tx.all<{ user_version: number }>('PRAGMA user_version'))[0]?.user_version ?? 0;
         if (v >= SCHEMA_VERSION) return false;
-        for (const stmt of SCHEMA_V1) await tx.run(stmt);
-        for (const c of DEFAULT_CATEGORIES) await repo.categories.insert(tx, c.name, c.color);   // TM-SRS-030
-        await writeSettings(tx, DEFAULT_SETTINGS);
-        await writeLayout(tx, WIDGET_IDS.map((widget, position) => ({ widget, position, isVisible: true })));
+        if (v === 0) for (const stmt of SCHEMA_V2) await tx.run(stmt);
+        else if (v === 1) {
+          await tx.run('ALTER TABLE task DROP COLUMN what');
+          await tx.run('ALTER TABLE task DROP COLUMN outcome');
+          await tx.run('ALTER TABLE task DROP COLUMN done_when');
+        } else for (const stmt of SCHEMA_V1) await tx.run(stmt);
+        if (v === 0) {
+          for (const c of DEFAULT_CATEGORIES) await repo.categories.insert(tx, c.name, c.color);   // TM-SRS-030
+          await writeSettings(tx, DEFAULT_SETTINGS);
+          await writeLayout(tx, WIDGET_IDS.map((widget, position) => ({ widget, position, isVisible: true })));
+        }
         await tx.run(`PRAGMA user_version = ${SCHEMA_VERSION}`);
         return true;
       });

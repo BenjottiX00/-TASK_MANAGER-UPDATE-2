@@ -12,6 +12,8 @@ export function Settings() {
   const [pendingImport, setPendingImport] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => { void platform.notifier.permission().then(setPerm); void platform.exactAlarms.status().then(setExact); }, [platform]);
+  const allowNotifications = async () => { const next = await platform.notifier.requestPermission(); setPerm(next); if (next === 'granted') await core.alarms.scheduleOs(); };
+  const openExactSettings = async () => { await platform.exactAlarms.open(); const next = await platform.exactAlarms.status(); setExact(next); if (next === 'granted') await core.alarms.scheduleOs(); };
   if (!s) return <p className="empty">Loading…</p>;
 
   const doExport = async () => { await platform.files.saveText('task-manager-backup.json', 'application/json', await core.backup.exportJson()); setMsg('Backup file ready.'); };
@@ -28,11 +30,11 @@ export function Settings() {
         <label className="switch"><input type="checkbox" checked={s.soundEnabled} onChange={(e) => void core.updateSettings({ soundEnabled: e.target.checked })} />Alarm sound <strong>{s.soundEnabled ? 'ON' : 'OFF'}</strong></label>
         <label>Default due time<input className="input" type="time" value={s.defaultDueTime} onChange={(e) => { if (e.target.value) void core.updateSettings({ defaultDueTime: e.target.value }); }} /></label>
         <p className="muted">Used for tasks that have a due date but no time.</p>
-        <p>Android permission: <strong>{perm}</strong>
-          {(perm === 'prompt' || perm === 'denied') && <> <button className="btn small" onClick={() => void platform.notifier.requestPermission().then(setPerm)}>Allow notifications</button></>}
+        <p><strong>{perm === 'granted' ? 'Notifications are allowed.' : 'Notifications are not enabled.'}</strong>
+          {(perm === 'prompt' || perm === 'denied') && <> <button className="btn small" onClick={() => void allowNotifications()}>Allow notifications</button></>}
         </p>
         {perm === 'denied' && <p className="field-warning">Notifications are blocked. Open Android Settings, then Apps, then Task Manager, then Notifications, and turn them on.</p>}
-        {exact === 'denied' && <p className="field-warning">Android needs the "Alarms &amp; reminders" permission so alarms ring on time. <button className="btn small" onClick={() => void platform.exactAlarms.open()}>Open setting</button></p>}
+        {exact === 'denied' && <p className="field-warning">Android needs the "Alarms &amp; reminders" permission so alarms ring on time. <button className="btn small" onClick={() => void openExactSettings()}>Open setting</button></p>}
         <div className="actions"><button className="btn small" onClick={() => nav.go({ name: 'notifications' })}>View missed alarms</button></div>
       </div>
       <h3>Data and backup</h3>

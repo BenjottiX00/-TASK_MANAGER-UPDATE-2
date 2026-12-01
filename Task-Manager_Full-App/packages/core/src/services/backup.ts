@@ -2,7 +2,7 @@ import { CATEGORY_NAME_MAX, EXPORT_SCHEMA_VERSION, MAX_ALARMS_PER_TASK, MAX_CHEC
 import type { TaskListItem } from '../domain/types';
 import * as repo from '../data/repos';
 import { TABLES_IN_DELETE_ORDER } from '../data/schema';
-import { cleanLine, cleanText } from '../validation/text';
+import { cleanLine } from '../validation/text';
 import { isValidDate, isValidTime } from '../time';
 import type { AlarmService } from '../alarms/alarmService';
 import type { Ctx, Result } from './context';
@@ -29,7 +29,7 @@ export function parseImport(text: string): { ok: true; doc: ExportDoc } | { ok: 
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return { ok: false, error: 'This file is not valid JSON.' }; }
   if (!isObj(raw) || raw.app !== 'task-manager') return { ok: false, error: 'This is not a Task Manager backup file.' };
-  if (raw.schemaVersion !== EXPORT_SCHEMA_VERSION) return { ok: false, error: 'This backup was made by a different version of the app.' };
+  if (raw.schemaVersion !== 1 && raw.schemaVersion !== EXPORT_SCHEMA_VERSION) return { ok: false, error: 'This backup was made by a different version of the app.' };
   const arr = (k: string): unknown[] | null => (Array.isArray(raw[k]) ? (raw[k] as unknown[]) : null);
   const cats = arr('categories'), tasks = arr('tasks'), items = arr('checklistItems'), alarms = arr('alarms'), layout = arr('widgetLayout');
   if (!cats || !tasks || !items || !alarms || !layout || !isObj(raw.settings)) return { ok: false, error: 'The backup is missing some data.' };
@@ -45,15 +45,15 @@ export function parseImport(text: string): { ok: true; doc: ExportDoc } | { ok: 
   }
   for (const t of tasks) {
     if (!isObj(t) || !isInt(t.id) || !isInt(t.categoryId) || !catIds.has(t.categoryId) || taskIds.has(t.id)) return { ok: false, error: 'A task in the backup is not valid.' };
-    const title = cleanLine(t.title), what = cleanText(t.what), outcome = cleanText(t.outcome), doneWhen = cleanText(t.doneWhen);
-    if (title.length < 3 || title.length > 100 || !what || !outcome || !doneWhen) return { ok: false, error: `Task "${title}" is not valid.` };
+    const title = cleanLine(t.title);
+    if (title.length < 3 || title.length > 100) return { ok: false, error: `Task "${title}" is not valid.` };
     if (!['High', 'Medium', 'Low'].includes(t.priority as string) || !['To Do', 'In Progress', 'Done'].includes(t.status as string)) return { ok: false, error: `Task "${title}" has a wrong priority or status.` };
     const dueDate = t.dueDate === null ? null : isStr(t.dueDate) && isValidDate(t.dueDate) ? t.dueDate : undefined;
     const dueTime = t.dueTime === null ? null : isStr(t.dueTime) && isValidTime(t.dueTime) ? t.dueTime : undefined;
     if (dueDate === undefined || dueTime === undefined || (dueTime !== null && dueDate === null)) return { ok: false, error: `Task "${title}" has a wrong due date or time.` };
     if (!isInt(t.createdAt) || !isInt(t.modifiedAt)) return { ok: false, error: `Task "${title}" has wrong dates.` };
     taskIds.add(t.id);
-    doc.tasks.push({ id: t.id, categoryId: t.categoryId, title, what, outcome, doneWhen, priority: t.priority, status: t.status, dueDate, dueTime, createdAt: t.createdAt, modifiedAt: t.modifiedAt });
+    doc.tasks.push({ id: t.id, categoryId: t.categoryId, title, priority: t.priority, status: t.status, dueDate, dueTime, createdAt: t.createdAt, modifiedAt: t.modifiedAt });
   }
   const perTask = new Map<number, number>();
   for (const i of items) {
@@ -118,13 +118,13 @@ export class Backup {
       await this.ctx.sql.transaction(async (tx) => {
         for (const t of TABLES_IN_DELETE_ORDER) await tx.run(`DELETE FROM ${t}`);
         for (const c of d.categories) await tx.run('INSERT INTO category (id, name, color) VALUES (?,?,?)', [c.id, c.name, c.color]);
-        for (const t of d.tasks) await tx.run('INSERT INTO task (id, category_id, title, what, outcome, done_when, priority, status, due_date, due_time, created_at, modified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [t.id, t.categoryId, t.title, t.what, t.outcome, t.doneWhen, t.priority, t.status, t.dueDate, t.dueTime, t.createdAt, t.modifiedAt]);
+        for (const t of d.tasks) await tx.run('INSERT INTO task (id, category_id, title, priority, status, due_date, due_time, created_at, modified_at) VALUES (?,?,?,?,?,?,?,?,?)', [t.id, t.categoryId, t.title, t.priority, t.status, t.dueDate, t.dueTime, t.createdAt, t.modifiedAt]);
         for (const i of d.checklistItems) await tx.run('INSERT INTO checklist_item (id, task_id, position, text, is_done) VALUES (?,?,?,?,?)', [i.id, i.taskId, i.position, i.text, i.isDone ? 1 : 0]);
         for (const a of d.alarms) await tx.run('INSERT INTO alarm (id, task_id, type, trigger_at, state, snooze_until) VALUES (?,?,?,?,?,?)', [a.id, a.taskId, a.type, a.triggerAt, a.state, a.snoozeUntil]);
         for (const [k, v] of Object.entries(d.settings)) await repo.settings.set(tx, k, v);
         for (const w of d.widgetLayout) await repo.widgets.set(tx, w as never);
       });
-    } catch (e) { return { ok: false, error: `Import failed, nothing was changed. (${(e as Error).message})` }; }
+    } catch (e) { return { ok: false, error: 'Import failed, nothing was changed. Check the backup file and try again.' }; }
     await this.alarms.scheduleOs();
     this.ctx.bus.emit({ type: 'data' });
     return { ok: true };

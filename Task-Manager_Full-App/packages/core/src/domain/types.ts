@@ -12,9 +12,6 @@ export interface Task {
   id: number;
   categoryId: number;
   title: string;
-  what: string;
-  outcome: string;
-  doneWhen: string;
   priority: Priority;
   status: Status;
   dueDate: string | null; // 'YYYY-MM-DD' (device local date)
@@ -51,9 +48,6 @@ export interface AlarmDraft { type: AlarmType; customAt?: number; }
 export interface ChecklistDraft { id?: number; text: string; isDone: boolean; }
 export interface TaskDraft {
   title: string;
-  what: string;
-  outcome: string;
-  doneWhen: string;
   categoryId: number | null;
   priority: Priority;
   status: Status;
@@ -64,7 +58,7 @@ export interface TaskDraft {
   alarms?: AlarmDraft[];
 }
 
-export type FieldErrors = Partial<Record<'title' | 'what' | 'outcome' | 'doneWhen' | 'description' | 'categoryId' | 'checklist' | 'dueDate' | 'dueTime' | 'alarms', string>>;
+export type FieldErrors = Partial<Record<'title' | 'categoryId' | 'checklist' | 'dueDate' | 'dueTime' | 'alarms', string>>;
 export interface ValidationResult { ok: boolean; errors: FieldErrors; warnings: string[]; }
 
 export interface TaskListItem {

@@ -25,16 +25,17 @@ export class TaskService {
       const id = await this.ctx.sql.transaction(async (tx) => {
         const s = await readSettings(tx);
         if (!(await repo.categories.get(tx, draft.categoryId as number))) throw new Error('That category no longer exists.');
-        const id = await repo.tasks.insert(tx, { categoryId: draft.categoryId as number, title: draft.title, what: draft.what, outcome: draft.outcome, doneWhen: draft.doneWhen, priority: draft.priority, status: draft.status, dueDate: draft.dueDate, dueTime: draft.dueTime, createdAt: now, modifiedAt: now });
+        const id = await repo.tasks.insert(tx, { categoryId: draft.categoryId as number, title: draft.title, priority: draft.priority, status: draft.status, dueDate: draft.dueDate, dueTime: draft.dueTime, createdAt: now, modifiedAt: now });
         for (const [i, c] of draft.checklist.entries()) await repo.items.insert(tx, id, i + 1, c.text, c.isDone);
         const task = (await repo.tasks.get(tx, id)) as Task;
         await this.alarms.replaceForTask(tx, task, (draft.alarms as AlarmDraft[] | undefined) ?? defaultAlarms(draft.dueDate), now, s.defaultDueTime);
         if (draft.status === 'Done') await repo.alarms.cancelForTask(tx, id);
         return id;
       });
-      await this.after();
+      try { await this.after(); }
+      catch (e) { this.ctx.bus.emit({ type: 'data' }); return { ok: true, id, warnings: [...v.warnings, 'Task saved, but reminders could not be scheduled. You can try again from Settings.'] }; }
       return { ok: true, id, warnings: v.warnings };
-    } catch (e) { return { ok: false, errors: {}, warnings: [], error: (e as Error).message }; }
+    } catch (e) { return { ok: false, errors: {}, warnings: [], error: 'Task could not be saved. Please try again.' }; }
   }
 
   async update(id: number, input: TaskDraft): Promise<SaveResult> {
@@ -48,7 +49,7 @@ export class TaskService {
         if (!old) throw new Error('This task no longer exists.');
         if (!(await repo.categories.get(tx, draft.categoryId as number))) throw new Error('That category no longer exists.');
         const s = await readSettings(tx);
-        const task: Task = { ...old, categoryId: draft.categoryId as number, title: draft.title, what: draft.what, outcome: draft.outcome, doneWhen: draft.doneWhen, priority: draft.priority, status: draft.status, dueDate: draft.dueDate, dueTime: draft.dueTime, modifiedAt: now };
+        const task: Task = { ...old, categoryId: draft.categoryId as number, title: draft.title, priority: draft.priority, status: draft.status, dueDate: draft.dueDate, dueTime: draft.dueTime, modifiedAt: now };
         await repo.tasks.update(tx, task);
         // checklist: keep ids that stay, update them, add new ones, delete removed ones
         const current = await repo.items.forTask(tx, id);
@@ -63,9 +64,10 @@ export class TaskService {
         if (task.status === 'Done') await repo.alarms.cancelForTask(tx, id);
         else if (old.status === 'Done') await this.alarms.recomputeRelative(tx, task, now, s.defaultDueTime, true);
       });
-      await this.after();
+      try { await this.after(); }
+      catch (e) { this.ctx.bus.emit({ type: 'data' }); return { ok: true, id, warnings: [...v.warnings, 'Task saved, but reminders could not be scheduled. You can try again from Settings.'] }; }
       return { ok: true, id, warnings: v.warnings };
-    } catch (e) { return { ok: false, errors: {}, warnings: [], error: (e as Error).message }; }
+    } catch (e) { return { ok: false, errors: {}, warnings: [], error: 'Task could not be saved. Please try again.' }; }
   }
 
   /** TM-SRS-019: delete. Steps and alarms go with it (foreign keys, ON DELETE CASCADE). */

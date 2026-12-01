@@ -30,8 +30,7 @@ export async function makeCore(nowMs: number, path = ':memory:'): Promise<Harnes
 
 export function draft(over: Partial<TaskDraft> = {}): TaskDraft {
   return {
-    title: 'Finish lab report', what: 'Write the budget summary section', outcome: 'One-page summary with totals',
-    doneWhen: 'Totals match and the PDF is saved', categoryId: 1, priority: 'Medium', status: 'To Do',
+    title: 'Finish lab report', categoryId: 1, priority: 'Medium', status: 'To Do',
     dueDate: null, dueTime: null, checklist: [{ text: 'Collect figures', isDone: false }, { text: 'Draft text', isDone: false }],
     ...over,
   };

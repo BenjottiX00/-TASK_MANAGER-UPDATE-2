@@ -1,7 +1,6 @@
 // Limits and defaults from SRS v1.4. Keep every magic number here.
 export const TITLE_MIN = 3;               // TM-SRS-012
 export const TITLE_MAX = 100;
-export const DESCRIPTION_MIN_TOTAL = 30;  // TM-SRS-013 (What + Outcome + Done when)
 export const CHECKLIST_TEXT_MIN = 1;      // TM-SRS-020
 export const CHECKLIST_TEXT_MAX = 200;
 export const MAX_CHECKLIST_ITEMS = 50;    // TM-SRS-023
@@ -22,5 +21,5 @@ export const NOTIFICATION_ACTION_SNOOZE_MINUTES = 15; // the notification's Snoo
 export const WIDGET_TODAY_MAX = 5;        // TM-SRS-141
 export const WIDGET_OVERDUE_MAX = 5;      // TM-SRS-142
 export const WIDGET_UPCOMING_DAYS = 7;    // TM-SRS-143
-export const EXPORT_SCHEMA_VERSION = 1;
-export const SCHEMA_VERSION = 1;
+export const EXPORT_SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 2;

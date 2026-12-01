@@ -1,5 +1,5 @@
 import {
-  CATEGORY_NAME_MAX, CATEGORY_NAME_MIN, CHECKLIST_TEXT_MAX, CHECKLIST_TEXT_MIN, DESCRIPTION_MIN_TOTAL,
+  CATEGORY_NAME_MAX, CATEGORY_NAME_MIN, CHECKLIST_TEXT_MAX, CHECKLIST_TEXT_MIN,
   MAX_ALARMS_PER_TASK, MAX_CHECKLIST_ITEMS, TITLE_MAX, TITLE_MIN,
 } from '../domain/constants';
 import type { FieldErrors, TaskDraft, ValidationResult } from '../domain/types';
@@ -14,9 +14,6 @@ export function cleanDraft(d: TaskDraft): TaskDraft {
   return {
     ...d,
     title: cleanLine(d.title),
-    what: cleanText(d.what),
-    outcome: cleanText(d.outcome),
-    doneWhen: cleanText(d.doneWhen),
     checklist: d.checklist.map((c) => ({ ...c, text: cleanLine(c.text) })),
   };
 }
@@ -27,13 +24,6 @@ export function validateTaskDraft(d: TaskDraft): ValidationResult {
   const warnings: string[] = [];
 
   if (d.title.length < TITLE_MIN || d.title.length > TITLE_MAX) errors.title = `Title must be ${TITLE_MIN}-${TITLE_MAX} characters.`;
-  if (!d.what) errors.what = 'Write what you will do.';
-  if (!d.outcome) errors.outcome = 'Write the outcome you want.';
-  if (!d.doneWhen) errors.doneWhen = 'Write how you will know it is done.';
-  const total = d.what.length + d.outcome.length + d.doneWhen.length;
-  if (d.what && d.outcome && d.doneWhen && total < DESCRIPTION_MIN_TOTAL) {
-    errors.description = `What, Outcome and Done when need at least ${DESCRIPTION_MIN_TOTAL} characters together (now ${total}).`;
-  }
   if (d.categoryId === null || d.categoryId === undefined) errors.categoryId = 'Choose a category.';
 
   if (d.checklist.length < 1) errors.checklist = 'Add at least one checklist item.';
